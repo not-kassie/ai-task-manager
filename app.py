@@ -1,4 +1,6 @@
 """AI Task Manager desktop app."""
+import queue
+import threading
 from datetime import date
 from tkinter import messagebox
 
@@ -9,6 +11,7 @@ from task_manager.models import Task
 from task_manager.storage import TaskStorage
 from task_manager.prioritizer import priority_label, priority_score, sort_by_priority
 from task_manager.recommender import generate_recommendations
+from task_manager.ai_insights import MODEL, AIUnavailableError, get_ai_insights
 
 RED = "#d9534f"
 PRIORITY_COLORS = {"High": RED, "Medium": "#e0a030", "Low": "#5cb85c", "Done": "gray"}
@@ -102,6 +105,82 @@ class TaskDialog(ctk.CTkToplevel):
             return
         self.destroy()
 
+class AIInsightsWindow(ctk.CTkToplevel):
+    """Popup that asks the local AI model for advice without freezing the app."""
+
+    def __init__(self, parent, tasks: list[Task]):
+        super().__init__(parent)
+        self.tasks = tasks
+        self.results = queue.Queue()
+
+        self.title("AI Insights")
+        self.geometry("540x500")
+        self.transient(parent)
+        self.after(150, self.lift)  # make sure it opens on top
+
+        ctk.CTkLabel(self, text="AI Insights",
+                     font=ctk.CTkFont(size=20, weight="bold")).pack(pady=(20, 0))
+        ctk.CTkLabel(self, text=f"Generated locally by {MODEL} via Ollama",
+                     text_color="gray").pack()
+
+        self.status = ctk.CTkLabel(
+            self, text="Thinking... this can take up to a minute.")
+        self.status.pack(pady=(15, 5))
+
+        self.progress = ctk.CTkProgressBar(self, mode="indeterminate", width=300)
+        self.progress.pack(pady=5)
+        self.progress.start()
+
+        self.textbox = ctk.CTkTextbox(self, wrap="word")
+        self.textbox.pack(fill="both", expand=True, padx=20, pady=10)
+        self.textbox.configure(state="disabled")
+
+        ctk.CTkButton(self, text="Close", command=self.destroy).pack(pady=(0, 15))
+
+        # Run the slow AI request on a background thread
+        threading.Thread(target=self._worker, daemon=True).start()
+        self.after(200, self._check_result)
+
+    def _worker(self):
+        """Runs in the background. Never touches the GUI directly."""
+        try:
+            self.results.put(("ok", get_ai_insights(self.tasks)))
+        except AIUnavailableError as e:
+            self.results.put(("error", str(e)))
+        except Exception as e:  # anything unexpected still shouldn't crash the app
+            self.results.put(("error", f"Unexpected error: {e}"))
+
+    def _check_result(self):
+        """Runs on the GUI thread every 200 ms until the answer arrives."""
+        if not self.winfo_exists():
+            return  # window was closed while waiting
+        try:
+            kind, text = self.results.get_nowait()
+        except queue.Empty:
+            self.after(200, self._check_result)
+            return
+
+        self.progress.stop()
+        self.progress.pack_forget()
+
+        if kind == "ok":
+            self.status.configure(text="Here's what the AI suggests:")
+            self._show(text)
+        else:
+            self.status.configure(text="AI insights unavailable", text_color=RED)
+            fallback = "\n\n".join(
+                f"{r.title}: {r.message}"
+                for r in generate_recommendations(self.tasks))
+            self._show(f"{text}\n\n"
+                       "Showing built-in recommendations instead:\n\n"
+                       f"{fallback}")
+
+    def _show(self, text: str):
+        self.textbox.configure(state="normal")
+        self.textbox.delete("1.0", "end")
+        self.textbox.insert("1.0", text)
+        self.textbox.configure(state="disabled")
+
 
 class App(ctk.CTk):
     def __init__(self):
@@ -119,6 +198,10 @@ class App(ctk.CTk):
                      font=ctk.CTkFont(size=24, weight="bold")).pack(side="left")
         ctk.CTkButton(header, text="+ Add Task",
                       command=self.open_add_dialog).pack(side="right")
+        ctk.CTkButton(header, text="AI Insights",
+                      fg_color="#7b4fd6", hover_color="#5e3aa8",
+                      command=self.open_ai_insights
+                      ).pack(side="right", padx=(0, 10))
 
         # Body: task list on the left, recommendations on the right
         body = ctk.CTkFrame(self, fg_color="transparent")
@@ -236,6 +319,9 @@ class App(ctk.CTk):
         if messagebox.askyesno("Delete task", f"Delete '{task.title}'?"):
             self.manager.delete(task.id)
             self.refresh()
+
+    def open_ai_insights(self):
+        AIInsightsWindow(self, list(self.manager.tasks))
 
 
 if __name__ == "__main__":
