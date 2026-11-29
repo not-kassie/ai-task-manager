@@ -276,13 +276,32 @@ Your tasks are only sent to Ollama on your own computer. Nothing goes to the int
 and there are no API keys or costs.
 
 ## Screenshots 
+![homescreen for app](docs/screenshots/homescreen.png)
 
+![Add task](docs/screenshots/addscreen.png)
+
+![Delete screen](docs/screenshots/deletescreen.png)
+
+![Edit screen](docs/screenshots/editscreen.png)
+
+![ai insights page](docs/screenshots/aiinsights.png)
 
 ## Technologies Used 
-Python
+- Custom Tkinter for Frontend UI
+- Python for backend 
+- JSON file serves as a pseudo database 
+- Storage.py handles data access 
+- AI/ML: ollama 
+- API: I use Ollama’s REST API
+- Threading 
+- Pytest for testing 
+- Pyinstaller with build.bat to build and then zip desktop app. 
+- Github for hosting and version control
 
 ## Future Enhancements 
-tba
+In the future, I would like to change the AI to make it more aesthetic in a way that I would enjoy. As it stands, this is really plain, but the two-weeks didn't give me enough time, mixed with other work being due, to really go as out as I would like. 
+
+I would also probably consider working with a different AI or further researching Ollama to see if there's a better way I could implement it to make it more of a learning partner. I suppose more conversational rather than it telling the user things. 
 
 ## Author 
 Kassandra Flores 
