@@ -20,7 +20,7 @@
 - **Responsiveness:**  Interface remains usable while AI insights are being generated. 
 - **Reliability:** Invalid input generates an error rather than crashing. 
 - **Maintainability:** Code is modularized, for data, storage, prioritization, and recommendations. 
-- **Portability:** Distributed as a standalone Windows executable; no Python installation required.
+- **Portability:** Distributed as a zipped standalone Windows executable; no Python installation required.
 - **Cost & Privacy:** The application incurs no API costs, and task data never leaves the user's computer.
 
 ## 3. Assumptions
